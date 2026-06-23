@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Safe Approach — Excavator Exclusion Zone Trainer</title>
+<style>
+  :root{
+    --steel:#14171c; --steel-2:#1b1f27; --panel:#1e2530; --panel-2:#232c39;
+    --line:#323c4a; --hazard:#f5b513; --danger:#e6362a; --safe:#33c463;
+    --safe-2:#1f8f47; --concrete:#e9e4d4; --dim:#8a93a3;
+    --mono:'DejaVu Sans Mono','Courier New',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;color:var(--concrete);font-family:var(--sans);
+    background:radial-gradient(120% 100% at 50% -10%, #1c2330 0%, var(--steel) 60%);}
+  body{padding:18px 14px 40px;}
+  .wrap{max-width:1000px;margin:0 auto;}
+  header.tape{border:3px solid #0c0e12;border-radius:10px;padding:5px;margin-bottom:14px;
+    background:repeating-linear-gradient(45deg,#0c0e12 0 16px,var(--hazard) 16px 32px);}
+  header.tape .inner{background:var(--steel-2);border-radius:6px;padding:14px 18px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  header .badge{width:40px;height:40px;border-radius:7px;flex:0 0 auto;background:var(--hazard);
+    color:#0c0e12;display:grid;place-items:center;font-family:var(--mono);font-weight:bold;
+    font-size:22px;box-shadow:inset 0 0 0 2px #0c0e12;}
+  header h1{margin:0;font-family:var(--mono);letter-spacing:2px;text-transform:uppercase;font-size:18px;line-height:1.1;}
+  header h1 small{display:block;font-size:11px;color:var(--dim);letter-spacing:3px;margin-top:3px;font-weight:400;}
+
+  /* collapsible how-to panel */
+  .howto-panel{display:none;margin:-6px 0 14px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);padding:14px 16px;}
+  .howto-panel.show{display:block}
+  .howto-content{font-size:13px;line-height:1.5;color:var(--concrete)}
+  .howto-content h4{font-family:var(--mono);text-transform:uppercase;letter-spacing:2px;font-size:11px;
+    color:var(--hazard);margin:0 0 6px}
+  .howto-content .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .legend{display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--concrete);margin-bottom:10px}
+  .legend .row{display:flex;align-items:center;gap:9px}
+  .sw{width:16px;height:16px;border-radius:4px;flex:0 0 auto;border:1px solid rgba(0,0,0,.4)}
+  .sw.dash{background:repeating-linear-gradient(90deg,#ffd07a 0 5px,transparent 5px 9px);background-color:#2a1d10}
+  .howto-content .rule{background:#241712;border:1px solid #5a2a1f;border-radius:7px;padding:9px 11px;color:#ffd0c9;font-size:12.5px}
+  .sndtoggle{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--dim)}
+
+  .layout{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;}
+  .stage{flex:1 1 460px;min-width:300px;}
+  .side{flex:1 1 300px;min-width:260px;}
+  .screen-frame{border:3px solid #0c0e12;border-radius:12px;padding:4px;position:relative;
+    background:repeating-linear-gradient(45deg,#0c0e12 0 14px,#26211a 14px 28px);}
+  .screen{position:relative;border-radius:8px;overflow:hidden;background:#0d1014;line-height:0;}
+  canvas{width:100%;height:auto;display:block;image-rendering:pixelated;image-rendering:crisp-edges;}
+  .screen::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:8px;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);
+    mix-blend-mode:multiply;opacity:.5;}
+  .screen.alarm{animation:shake .28s linear;}
+  @keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}
+    50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
+
+  .dialog{position:absolute;left:12px;right:12px;bottom:12px;display:none;z-index:6;
+    border:3px solid #0c0e12;border-radius:10px;background:linear-gradient(180deg,#10141b,#161c26);
+    box-shadow:0 6px 0 rgba(0,0,0,.4);overflow:hidden;line-height:1.4;}
+  .dialog.show{display:block}
+  .dialog .who{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;
+    padding:6px 12px;background:repeating-linear-gradient(45deg,#0c0e12 0 10px,var(--hazard) 10px 20px);
+    color:#0c0e12;font-weight:bold;}
+  .dialog .who span{background:#10141b;padding:2px 8px;border-radius:4px;}
+  .dialog .who.op span{color:#ffcf6b}
+  .dialog .who.you span{color:#9fffb8}
+  .dialog .who.flag span{color:#d6ff5e}
+  .dialog .txt{padding:11px 14px;font-size:14px;color:#eef1f6;min-height:42px;font-family:var(--sans);}
+  .dialog .more{padding:0 14px 9px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--hazard);
+    animation:blink 1s steps(2) infinite;}
+  @keyframes blink{50%{opacity:.25}}
+
+  .key{display:inline-block;background:var(--panel-2);border:1px solid var(--line);border-bottom-width:3px;
+    border-radius:5px;padding:2px 7px;color:var(--concrete);font-size:11px;min-width:20px;text-align:center;font-family:var(--mono)}
+  button.act{font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;font-size:12px;
+    background:var(--panel-2);color:var(--concrete);border:1px solid var(--line);border-bottom:3px solid #0c0e12;
+    border-radius:6px;padding:8px 14px;cursor:pointer;}
+  button.act:hover{background:#2b3645}
+  button.act:active{transform:translateY(1px);border-bottom-width:2px}
+  button.act.primary{background:var(--hazard);color:#0c0e12;border-color:#0c0e12;font-weight:bold}
+  .controls-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;
+    font-family:var(--mono);font-size:12px;color:var(--dim);}
+  .spacer{flex:1}
+
+  .card{background:linear-gradient(180deg,var(--panel) 0%, var(--panel-2) 100%);border:1px solid var(--line);
+    border-radius:10px;padding:14px 16px;margin-bottom:14px;}
+  .card h2{margin:0 0 10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:2px;font-size:12px;
+    color:var(--hazard);display:flex;align-items:center;gap:8px;}
+  .card h2::before{content:"";width:9px;height:9px;background:var(--hazard);transform:rotate(45deg);flex:0 0 auto}
+  .mainobj{display:flex;gap:10px;align-items:flex-start;background:#241f10;border:1px solid var(--hazard);
+    border-radius:8px;padding:11px 12px;font-size:13.5px;line-height:1.45;color:var(--concrete);margin-bottom:12px}
+  .mainobj .pin{font-size:18px;line-height:1}
+  .mainobj b{color:var(--hazard)}
+  .substeps-label{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin:0 0 7px}
+  ol.steps{list-style:none;margin:0;padding:0;counter-reset:s;}
+  ol.steps li{counter-increment:s;position:relative;padding:8px 8px 8px 40px;margin-bottom:6px;
+    border:1px solid var(--line);border-radius:7px;background:#1a212b;font-size:12.5px;line-height:1.35;
+    color:var(--dim);transition:.25s;}
+  ol.steps li::before{content:counter(s);position:absolute;left:8px;top:50%;
+    transform:translateY(-50%);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+    font-family:var(--mono);font-size:12px;font-weight:bold;background:#0e131a;color:var(--dim);border:1px solid var(--line);}
+  ol.steps li.active{border-color:var(--hazard);background:#252011;color:var(--concrete);box-shadow:0 0 0 1px var(--hazard) inset;}
+  ol.steps li.active::before{background:var(--hazard);color:#0c0e12;border-color:#0c0e12}
+  ol.steps li.done{border-color:var(--safe-2);background:#10261a;color:#bfe9cd;}
+  ol.steps li.done::before{content:"\2713";background:var(--safe);color:#06140b;border-color:#06140b}
+  .meters{display:flex;gap:10px}
+  .meter{flex:1;background:#0e131a;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;}
+  .meter .v{font-family:var(--mono);font-size:22px;font-weight:bold}
+  .meter .l{font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-top:3px}
+  .stars{color:var(--hazard)}
+
+  /* overlays (start / win / over) */
+  .overlay{position:absolute;inset:0;display:none;place-items:center;text-align:center;z-index:7;
+    background:rgba(8,10,14,.9);border-radius:8px;}
+  .overlay.show{display:grid}
+  .overlay.over{background:rgba(40,6,4,.9)}
+  .overlay .box{padding:22px 24px;max-width:90%;line-height:0;}
+  .overlay h3{font-family:var(--mono);letter-spacing:2px;margin:0 0 8px;font-size:21px;line-height:1.2}
+  .overlay.over h3{color:#ff6a5d}
+  .overlay .bigstars{font-size:34px;letter-spacing:6px;margin:8px 0;color:var(--hazard);line-height:1}
+  .overlay p{color:var(--dim);font-size:13px;margin:6px 0 14px;line-height:1.5}
+  .startbox{text-align:left}
+  .startbox h3{text-align:center}
+  .startbox .obj{background:#241f10;border:1px solid var(--hazard);border-radius:8px;padding:10px 12px;
+    font-size:13.5px;line-height:1.45;color:var(--concrete);margin:4px 0 14px}
+  .startbox .obj b{color:var(--hazard)}
+  .startbox .ctl{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--concrete);margin-bottom:8px}
+  .startbox .ctl div{display:flex;align-items:center;gap:7px}
+  .startbox .btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+  .startdetails{display:none;margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+  .startdetails.show{display:block}
+
+  footer{margin-top:20px;text-align:center;color:var(--dim);font-size:11px;font-family:var(--mono);letter-spacing:1px}
+  @media (prefers-reduced-motion: reduce){.screen.alarm{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="tape">
+    <div class="inner">
+      <div class="badge">!</div>
+      <h1>Safe Approach Trainer<small>Excavator &middot; mobile-plant exclusion zone</small></h1>
+      <div class="spacer"></div>
+      <button class="act" id="howtoBtn">How to Play ▾</button>
+    </div>
+  </header>
+
+  <!-- collapsible how-to panel -->
+  <div class="howto-panel" id="howtoPanel">
+    <div class="howto-content" id="howtoContent"></div>
+  </div>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="screen-frame">
+        <div class="screen" id="screen">
+          <canvas id="game" width="540" height="540"></canvas>
+
+          <div class="dialog" id="dialog">
+            <div class="who" id="dlgWho"><span id="dlgName">OPERATOR</span></div>
+            <div class="txt" id="dlgTxt"></div>
+            <div class="more">▶ SPACE</div>
+          </div>
+
+          <!-- start / tutorial popup -->
+          <div class="overlay show" id="startScreen">
+            <div class="box startbox">
+              <h3>Excavator Safe Approach</h3>
+              <div class="obj"><b>Your job:</b> walk over and talk to the excavator operator about today's dig — and get there safely.</div>
+              <div class="ctl">
+                <div><span class="key">▲</span><span class="key">▼</span><span class="key">◀</span><span class="key">▶</span> / <span class="key">WASD</span> &nbsp;Move</div>
+                <div><span class="key">SPACE</span> &nbsp;Talk / interact</div>
+              </div>
+              <div class="btns">
+                <button class="act primary" id="startBtn">Start Simulation</button>
+                <button class="act" id="howtoStartBtn">How to Play</button>
+              </div>
+              <div class="startdetails" id="startDetails"></div>
+            </div>
+          </div>
+
+          <!-- end overlay (win / game over) -->
+          <div class="overlay" id="overlay">
+            <div class="box">
+              <h3 id="ovTitle">SHIFT COMPLETE</h3>
+              <div class="bigstars" id="ovStars">★★★</div>
+              <p id="ovText"></p>
+              <button class="act primary" id="replay">Try Again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <span><span class="key">▲▼◀▶</span> / <span class="key">WASD</span> move &nbsp;·&nbsp; <span class="key">SPACE</span> talk / interact</span>
+        <span class="spacer"></span>
+        <button class="act" id="resetBtn">Restart</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h2>Your Objective</h2>
+        <div class="mainobj"><span class="pin">🎯</span><span><b>Talk to the excavator operator.</b> Get the operator's clearance through the spotter, approach where they can see you, and stay clear of the machine.</span></div>
+        <div class="substeps-label">Steps</div>
+        <ol class="steps" id="steps">
+          <li data-k="s1">Remain outside the 10&nbsp;m swing radius</li>
+          <li data-k="s2">Request the operator's permission to approach, through the spotter</li>
+          <li data-k="s3">Wait for the operator to grant clearance</li>
+          <li data-k="s4">Wait for the operator to lower the bucket and engage the safety lever</li>
+          <li data-k="s5">Approach within the operator's line of sight</li>
+          <li data-k="s6">Stop at a safe distance and speak with the operator</li>
+          <li data-k="s7">Withdraw along the same approach path</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>Status Board</h2>
+        <div class="meters">
+          <div class="meter"><div class="v" id="distOut">—</div><div class="l">Distance</div></div>
+          <div class="meter"><div class="v" id="missOut">0</div><div class="l">Near miss</div></div>
+          <div class="meter"><div class="v stars" id="starsOut">★★★</div><div class="l">Safety</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>Training simulation · not a substitute for site-specific procedures &amp; toolbox talks</footer>
+</div>
+
+<script>
+(() => {
+  const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+  const W=540,H=540; ctx.imageSmoothingEnabled=false;
+
+  const cx=270, cy=246, R10=196, R2=98, R_OUT=270, MPP=10/R10;
+  const GREEN_C=-Math.PI/4, GREEN_HW=33*Math.PI/180;
+  const PHASE={OUTSIDE:0,LOWERING:1,APPROACH:2,LEAVING:3,DONE:4,OVER:5};
+  const DANGER_SECONDS=10;
+
+  const MARKERS=[
+    {n:1, name:'SPOTTER',  x:466, y:130, yOff:-30}, // outside the swing zone
+    {n:2, name:'STOP HERE', x:380, y:192, yOff:0}   // in the operator's line of sight, clear of the machine
+  ];
+
+  // ---- natural conversation ----
+  const D_FLAG=[
+    {s:'you',  n:'YOU',      t:"Hey — can you get me clearance from the operator to come over?"},
+    {s:'flag', n:'SPOTTER',  t:"Sure, hang back here a sec. Let me check with them."},
+    {s:'flag', n:'SPOTTER',  t:"(radio) Got someone here who needs to come up — can you make it safe?"},
+    {s:'op',   n:'OPERATOR', t:"Yeah, no worries. Dropping the bucket now… okay, it's down and the lever's set."},
+    {s:'flag', n:'SPOTTER',  t:"You're good. Walk in where the operator can see you, and don't get too close."}
+  ];
+  const D_TALK=[
+    {s:'op', n:'OPERATOR', t:"There you are — stayed right where I could see you. Nice one."},
+    {s:'op', n:'OPERATOR', t:"So today we're digging the foundation trench, about 1.8 metres down."},
+    {s:'op', n:'OPERATOR', t:"Watch out — there's a gas line on the east side. Keep everyone off the orange markers."},
+    {s:'op', n:'OPERATOR', t:"Do me a favour and tell the boss I need the trench boxes before anyone climbs in."},
+    {s:'you',n:'YOU',      t:"Got it — 1.8 metre trench, gas line east, trench boxes first. I'll pass it on."},
+    {s:'op', n:'OPERATOR', t:"Cheers. Head back out the way you came, where I can see you. Stay safe."}
+  ];
+
+  // shouts that pop above the operator & spotter when you make a mistake
+  const WARN={
+    close:   {op:"Too close — keep well back!",     sp:"Hey! You can't go in there!"},
+    noclear: {op:"Keep clear of the swing radius!", sp:"Hey! You can't do that!"},
+    sight:   {op:"Stay where I can see you!",       sp:"Hey! Come back!"}
+  };
+
+  const HOWTO_HTML = `
+    <h4>Controls</h4>
+    <div class="ctl"><span class="key">▲ ▼ ◀ ▶</span> or <span class="key">W A S D</span> &nbsp;Move&nbsp;&nbsp; · &nbsp;&nbsp;<span class="key">SPACE</span> &nbsp;Talk / interact</div>
+    <h4>The zones</h4>
+    <div class="legend">
+      <div class="row"><span class="sw" style="background:#e6362a"></span> <b>Swing zone</b> — the machine can reach anywhere inside this circle.</div>
+      <div class="row"><span class="sw" style="background:#33c463"></span> <b>Line of sight</b> — approach &amp; wait only where the operator can see you.</div>
+      <div class="row"><span class="sw dash"></span> <b>No-go</b> — never get this close to the machine.</div>
+    </div>
+    <div class="rule">⚠ These zones aren't painted on the ground in real life — you can't see them until it's too late. If you step into the swing zone unsafely, you get about 10 seconds to get back out, or it's game over.</div>
+    <label class="sndtoggle"><input type="checkbox" id="sndChk" checked> Sound effects</label>`;
+
+  let game, keys={}, spaceHeld=false, soundOn=true, flash=0, last=performance.now();
+  const dlg=document.getElementById('dialog');
+
+  function reset(autoStart){
+    game={ phase:PHASE.OUTSIDE, started:!!autoStart, px:480, py:430, face:-1, mi:0,
+      timer:0, arm:0, corridorOpen:false, wasInside:false, entered:false,
+      dangerActive:false, dangerT:DANGER_SECONDS, nearMiss:0, light:'#e6362a',
+      zonesRevealed:false, revealAlpha:0, warnType:'',
+      dialog:null, di:0, onEnd:null,
+      done:{s1:false,s2:false,s3:false,s4:false,s5:false,s6:false,s7:false}, over:false };
+    flash=0;
+    document.getElementById('overlay').className='overlay';
+    document.getElementById('startScreen').className = autoStart ? 'overlay' : 'overlay show';
+    document.getElementById('startDetails').className='startdetails';
+    syncUI();
+  }
+
+  // ---- audio ----
+  let actx=null;
+  function audio(){ if(!actx){ try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } return actx; }
+  function beep(type){
+    if(!soundOn) return; const a=audio(); if(!a) return; const t=a.currentTime;
+    const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);
+    if(type==='tick'){o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.08);o.start(t);o.stop(t+.09);}
+    else if(type==='bad'){o.type='square';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(70,t+.18);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.24);}
+    else if(type==='ok'){o.type='triangle';o.frequency.setValueAtTime(520,t);o.frequency.linearRampToValueAtTime(720,t+.1);g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.start(t);o.stop(t+.2);}
+    else if(type==='blip'){o.type='square';o.frequency.value=420;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.start(t);o.stop(t+.06);}
+    else if(type==='over'){o.type='sawtooth';o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(60,t+.6);g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);o.start(t);o.stop(t+.72);}
+    else if(type==='win'){[523,659,784,1046].forEach((f,i)=>{const oo=a.createOscillator(),gg=a.createGain();oo.connect(gg);gg.connect(a.destination);oo.type='triangle';oo.frequency.value=f;gg.gain.setValueAtTime(.0001,t+i*.12);gg.gain.exponentialRampToValueAtTime(.18,t+i*.12+.02);gg.gain.exponentialRampToValueAtTime(.001,t+i*.12+.18);oo.start(t+i*.12);oo.stop(t+i*.12+.2);});}
+  }
+
+  // ---- dialog ----
+  function openDialog(lines,onEnd){ game.dialog=lines; game.di=0; game.onEnd=onEnd||null; renderDialog(); }
+  function renderDialog(){
+    const l=game.dialog[game.di]; dlg.className='dialog show';
+    document.getElementById('dlgWho').className='who '+l.s;
+    document.getElementById('dlgName').textContent=l.n;
+    document.getElementById('dlgTxt').textContent=l.t; beep('blip');
+  }
+  function advanceDialog(){
+    if(!game.dialog) return; game.di++;
+    if(game.di>=game.dialog.length){ const cb=game.onEnd; game.dialog=null; game.onEnd=null; dlg.className='dialog'; if(cb)cb(); }
+    else renderDialog();
+  }
+
+  // ---- helpers ----
+  const angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+  const inSector=a=>Math.abs(angDiff(a,GREEN_C))<=GREEN_HW;
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  const near=m=>Math.hypot(game.px-m.x,game.py-m.y)<=28;
+
+  function dangerNow(nd,ang){
+    if(nd>=R10) return false;
+    if(nd<R2) return true;
+    if(!game.corridorOpen) return true;
+    if(!inSector(ang)) return true;
+    return false;
+  }
+  function check(k){ if(!game.done[k]){ game.done[k]=true; beep('ok'); syncUI(); } }
+
+  function tryInteract(){
+    if(game.over||game.phase===PHASE.DONE) return;
+    const m=MARKERS[game.mi]; if(!m||!near(m)) return;
+    if(game.mi===0){
+      game.zonesRevealed=true;
+      check('s1'); check('s2');
+      openDialog(D_FLAG, ()=>{ check('s3'); game.phase=PHASE.LOWERING; game.timer=2.0; game.light='#f5b513'; });
+    } else if(game.mi===1){
+      if(!game.corridorOpen) return; check('s6');
+      openDialog(D_TALK, ()=>{ game.phase=PHASE.LEAVING; });
+    }
+  }
+
+  function gameOver(reason){
+    game.over=true; game.phase=PHASE.OVER; beep('over');
+    document.getElementById('overlay').className='overlay over show';
+    document.getElementById('ovTitle').textContent='GAME OVER';
+    const st=document.getElementById('ovStars'); st.textContent='✖'; st.style.color='#ff6a5d';
+    document.getElementById('ovText').textContent=reason+' On a real site this is how people get hurt — stay out of the swing zone until the operator has made the machine safe.';
+  }
+  function win(){
+    check('s7'); game.phase=PHASE.DONE; beep('win');
+    const v=game.nearMiss, stn=v===0?3:v<=1?2:v<=3?1:0; let s='';
+    for(let i=0;i<3;i++) s+= i<stn?'★':'☆';
+    document.getElementById('overlay').className='overlay show';
+    const st=document.getElementById('ovStars'); st.style.color='var(--hazard)'; st.textContent=s;
+    document.getElementById('ovTitle').textContent= stn===3?'NICELY DONE':'MESSAGE DELIVERED';
+    document.getElementById('ovText').textContent= v===0
+      ? 'You talked to the operator and never put yourself in danger. That is exactly how it should go.'
+      : `You got the message across, but stepped into the danger zone ${v} time${v===1?'':'s'}. Each one was a real risk — try for zero.`;
+  }
+
+  function baseBanner(){
+    if(game.dialog||game.dangerActive) return '';
+    switch(game.phase){
+      case PHASE.OUTSIDE:
+        if(!game.zonesRevealed) return 'Go and talk to the operator.';
+        if(game.nearMiss>0) return "That's the machine's swing zone — check in with the spotter first.";
+        return 'Check in with the spotter first.';
+      case PHASE.LOWERING: return 'Hang on — the operator is making the machine safe…';
+      case PHASE.APPROACH: return 'Walk in where the operator can see you. Don\u2019t get too close.';
+      case PHASE.LEAVING: return 'All set — head back out where the operator can see you.';
+      default: return '';
+    }
+  }
+
+  function currentTarget(){
+    if(game.dialog||game.over||game.phase===PHASE.DONE) return null;
+    if(!game.zonesRevealed) return null;            // no arrow until the zone is revealed
+    if(game.phase===PHASE.LOWERING) return null;
+    if(game.phase===PHASE.LEAVING) return {x:cx+Math.cos(-Math.PI/6)*250, y:cy+Math.sin(-Math.PI/6)*250};
+    if(game.mi===0) return MARKERS[0];
+    if(game.mi===1 && game.corridorOpen) return MARKERS[1];
+    return null;
+  }
+
+  // ---- loop ----
+  function tick(now){ let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05; update(dt); render(); requestAnimationFrame(tick); }
+
+  function update(dt){
+    const g=game;
+    if(flash>0) flash=Math.max(0,flash-dt*2.4);
+    if(g.zonesRevealed && g.revealAlpha<1) g.revealAlpha=Math.min(1,g.revealAlpha+dt*2.6);
+    if(!g.started || g.over || g.phase===PHASE.DONE) return;
+
+    if(g.phase===PHASE.LOWERING){ g.timer-=dt; g.arm=Math.min(1,g.arm+dt/2.0);
+      if(g.timer<=0){ check('s4'); g.phase=PHASE.APPROACH; g.arm=1; g.corridorOpen=true; g.light='#33c463'; g.mi=1; } }
+    if(g.dialog){ syncStatus(); return; }
+
+    let mx=0,my=0;
+    if(keys['ArrowLeft']||keys['a'])mx-=1;
+    if(keys['ArrowRight']||keys['d'])mx+=1;
+    if(keys['ArrowUp']||keys['w'])my-=1;
+    if(keys['ArrowDown']||keys['s'])my+=1;
+    if(mx||my){ const len=Math.hypot(mx,my); mx/=len; my/=len; const sp=136;
+      g.px=Math.max(14,Math.min(W-14,g.px+mx*sp*dt));
+      g.py=Math.max(14,Math.min(H-14,g.py+my*sp*dt));
+      if(mx<0)g.face=-1; else if(mx>0)g.face=1; }
+
+    const dx=g.px-cx, dy=g.py-cy, nd=Math.hypot(dx,dy), ang=Math.atan2(dy,dx), inside=nd<R10;
+    if(g.phase===PHASE.APPROACH && inside && inSector(ang) && !g.entered){ g.entered=true; check('s5'); }
+    if(g.phase===PHASE.LEAVING && g.wasInside && !inside && inSector(ang)){ win(); g.wasInside=inside; return; }
+    g.wasInside=inside;
+
+    const dgr=dangerNow(nd,ang);
+    if(dgr){
+      g.warnType = (nd<R2) ? 'close' : (!g.corridorOpen ? 'noclear' : (!inSector(ang) ? 'sight' : 'noclear'));
+      if(!g.dangerActive){ g.dangerActive=true; g.dangerT=DANGER_SECONDS; g.nearMiss++; beep('bad'); flash=1; g.zonesRevealed=true; }
+      const before=Math.ceil(g.dangerT); g.dangerT-=dt; flash=Math.max(flash,0.6);
+      const after=Math.ceil(g.dangerT); if(after<before && after>0) beep('tick');
+      if(g.dangerT<=0){ gameOver(nd<R2?'You got too close and the machine struck you.':'You stayed inside the swing zone too long.'); }
+    } else if(g.dangerActive){ g.dangerActive=false; g.dangerT=DANGER_SECONDS; }
+    syncStatus();
+  }
+
+  // ---- draw helpers ----
+  function mono(){ return "'DejaVu Sans Mono','Courier New',monospace"; }
+  function P(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),w,h); }
+  function rr(x,y,w,h,r,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); ctx.fill(); }
+  function circ(x,y,r,c){ if(c)ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+  function seg(x1,y1,x2,y2,w,c){ ctx.lineCap='round'; ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+  function rrPath(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+  // comic speech bubble with a tail pointing down to (tailX,tailY); box centred on centerX
+  function speechBubble(text, tailX, tailY, centerX){
+    ctx.font='bold 12px Arial, Helvetica, sans-serif';
+    const tw=ctx.measureText(text).width, padX=11, bh=24, bw=tw+padX*2, th=10;
+    let bx=centerX-bw/2; bx=Math.max(6,Math.min(W-bw-6,bx));
+    let by=tailY-th-bh; if(by<6) by=6;
+    const tx=Math.max(bx+12,Math.min(bx+bw-12,tailX));
+    rrPath(bx,by,bw,bh,9); ctx.fillStyle='#fffdf3'; ctx.fill();
+    ctx.lineWidth=2.5; ctx.strokeStyle='#0c0e12'; ctx.stroke();
+    ctx.fillStyle='#fffdf3'; ctx.beginPath();
+    ctx.moveTo(tx-7,by+bh-1); ctx.lineTo(tx+7,by+bh-1); ctx.lineTo(tx,by+bh+th); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#0c0e12'; ctx.lineWidth=2.5; ctx.beginPath();
+    ctx.moveTo(tx-7,by+bh-1); ctx.lineTo(tx,by+bh+th); ctx.lineTo(tx+7,by+bh-1); ctx.stroke();
+    ctx.fillStyle='#0c0e12'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(text, bx+bw/2, by+bh/2+1); ctx.textAlign='left';
+  }
+  function drawWarnBubbles(){
+    if(!game.dangerActive) return;
+    const m=WARN[game.warnType]||WARN.noclear, sp=MARKERS[0];
+    speechBubble(m.sp, sp.x, sp.y-14, sp.x);   // spotter shouts (above his head)
+    speechBubble(m.op, cx+25, cy-40, cx+25);   // operator shouts (above the cab)
+  }
+
+  // ---- render ----
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    drawGround(); drawZones(); drawExcavator(); drawBait();
+    drawFlagman(MARKERS[0].x, MARKERS[0].y, game.dialog===D_FLAG);
+    drawMarkers(); drawWorker(game.px,game.py,game.face);
+    drawArrow(); drawObjChip(); drawBanner(); drawFlash(); drawCountdown(); drawWarnBubbles();
+  }
+
+  function drawGround(){
+    ctx.fillStyle='#3a3026'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(0,0,0,.12)';
+    for(let y=0;y<H;y+=18) for(let x=((y/18)%2)*9;x<W;x+=18) ctx.fillRect(x,y,4,4);
+    ctx.fillStyle='rgba(255,255,255,.03)';
+    for(let y=9;y<H;y+=18) for(let x=((y/18)%2)*9;x<W;x+=18) ctx.fillRect(x,y,3,3);
+  }
+  function drawZones(){
+    if(!game.zonesRevealed) return;
+    ctx.save(); ctx.globalAlpha=game.revealAlpha;
+    ctx.beginPath(); ctx.arc(cx,cy,R10,0,Math.PI*2); ctx.fillStyle='rgba(214,54,42,.32)'; ctx.fill();
+    ctx.lineWidth=3; ctx.strokeStyle='rgba(255,90,77,.9)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R_OUT,GREEN_C-GREEN_HW,GREEN_C+GREEN_HW); ctx.closePath();
+    ctx.fillStyle='rgba(51,196,99,.32)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R10,GREEN_C-GREEN_HW,GREEN_C+GREEN_HW); ctx.closePath();
+    ctx.fillStyle= game.corridorOpen?'rgba(51,196,99,.42)':'rgba(150,40,30,.30)'; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle= game.corridorOpen?'#5fe389':'rgba(95,227,137,.5)';
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R_OUT,GREEN_C-GREEN_HW,GREEN_C+GREEN_HW); ctx.closePath(); ctx.stroke();
+    // enlarged 2 m no-go ring (sits clearly outside the machine)
+    ctx.beginPath(); ctx.arc(cx,cy,R2,0,Math.PI*2); ctx.fillStyle='rgba(120,30,24,.5)'; ctx.fill();
+    ctx.setLineDash([7,5]); ctx.lineWidth=2.5; ctx.strokeStyle='#ffd07a'; ctx.stroke(); ctx.setLineDash([]);
+    label('10 m SWING RADIUS',cx-118,cy+R10-14,'#ffd5cf');
+    label('NO-GO',cx-22,cy+R2+13,'#ffd07a');
+    ctx.save(); ctx.translate(cx+Math.cos(GREEN_C)*160,cy+Math.sin(GREEN_C)*160); ctx.rotate(GREEN_C);
+    label("OPERATOR'S LINE OF SIGHT",-104,0,'#c8ffd9'); ctx.restore();
+    ctx.restore();
+  }
+  function label(t,x,y,c){ ctx.font='bold 11px '+mono(); ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.strokeText(t,x,y); ctx.fillStyle=c; ctx.fillText(t,x,y); }
+
+  function drawExcavator(){
+    const x=cx,y=cy,g=game,a=g.arm;
+    ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x,y+46,74,16,0,0,Math.PI*2); ctx.fill();
+    rr(x-66,y+22,132,34,10,'#22262c');
+    ctx.fillStyle='#3a4049'; circ(x-56,y+39,12); circ(x+56,y+39,12);
+    ctx.fillStyle='#15181c'; circ(x-56,y+39,5); circ(x+56,y+39,5);
+    for(let i=-62;i<=56;i+=10){ P(x+i,y+52,6,5,'#15181c'); P(x+i,y+22,6,4,'#15181c'); }
+    ctx.fillStyle='#2c333b'; for(let i=-42;i<=42;i+=14) circ(x+i,y+51,4);
+    rr(x-64,y-12,30,34,5,'#d98a17'); P(x-64,y-12,30,7,'#b9760f');
+    rr(x-44,y-22,88,42,9,'#f6a01f'); P(x-44,y+8,88,9,'#cf8312');
+    ctx.fillStyle='#cf8312'; for(let i=0;i<5;i++) P(x-36+i*6,y-16,4,11,'#cf8312');
+    rr(x+6,y-40,40,42,7,'#2f3742'); rr(x+12,y-35,28,22,4,'#a9dbff');
+    const waving = g.dialog===D_FLAG || g.dialog===D_TALK;
+    const bob=waving?Math.sin(performance.now()/90)*1.6:0;
+    ctx.fillStyle='#e8b27a'; circ(x+25,y-23+bob,5);
+    P(x+19,y-31+bob,14,4,'#f5c211');
+    P(x-28,y-32,5,11,'#3a3f47');
+    const beat=(Math.sin(performance.now()/180)+1)/2; ctx.globalAlpha=.55+beat*.45;
+    ctx.fillStyle=g.light; circ(x-9,y-30,4.6); ctx.globalAlpha=1;
+    // boom -> stick -> bucket. a=0 extended (reaches across swing radius). a=1 folded in, tucked low near operator.
+    const sx=x+38, sy=y-20;
+    const bA=lerp(-55,-40,a)*Math.PI/180, Lb=90;
+    const ex=sx+Math.cos(bA)*Lb, ey=sy+Math.sin(bA)*Lb;
+    const sA=lerp(-26,124,a)*Math.PI/180, Ls=80;
+    const wx=ex+Math.cos(sA)*Ls, wy=ey+Math.sin(sA)*Ls;
+    if(a>0.55){ ctx.fillStyle=`rgba(0,0,0,${0.28*(a-0.55)/0.45})`; ctx.beginPath(); ctx.ellipse(wx,wy+11,16,5,0,0,Math.PI*2); ctx.fill(); }
+    seg(sx-4,sy+8,(sx+ex)/2,(sy+ey)/2,3,'#8a929c');
+    seg(ex,ey,lerp(ex,wx,0.45),lerp(ey,wy,0.45),3,'#8a929c');
+    seg(sx,sy,ex,ey,13,'#e08e12'); seg(sx,sy,ex,ey,6,'#ffc15a');
+    seg(ex,ey,wx,wy,10,'#d98410'); seg(ex,ey,wx,wy,4,'#ffba4d');
+    ctx.save(); ctx.translate(wx,wy); ctx.rotate(lerp(6,150,a)*Math.PI/180);
+    ctx.fillStyle='#6b7178'; ctx.beginPath(); ctx.moveTo(-3,-3); ctx.lineTo(18,1); ctx.lineTo(16,20); ctx.lineTo(-2,20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#565b61'; ctx.fillRect(-2,15,18,5);
+    ctx.fillStyle='#cfd4d8'; for(let i=0;i<4;i++) ctx.fillRect(0+i*5,20,3,5);
+    ctx.restore();
+    ctx.fillStyle='#2a2d33'; circ(sx,sy,5); circ(ex,ey,5); circ(wx,wy,4);
+  }
+
+  // bait marker on top of the excavator — lures the player to approach directly
+  function drawBait(){
+    if(game.dangerActive) return;
+    const done=game.done.s6, bx=cx, by=cy-72, t=performance.now(), pulse=(Math.sin(t/180)+1)/2;
+    const glow=20+pulse*15, col=done?'#33c463':'#e6362a';
+    const grd=ctx.createRadialGradient(bx,by,2,bx,by,glow);
+    grd.addColorStop(0,done?'rgba(60,220,120,.55)':'rgba(255,60,46,.62)'); grd.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(bx,by,glow,0,Math.PI*2); ctx.fill();
+    const r=12+pulse*2;
+    ctx.save(); ctx.translate(bx,by); ctx.rotate(Math.PI/4);
+    ctx.fillStyle=col; ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.strokeRect(-r,-r,r*2,r*2); ctx.restore();
+    ctx.fillStyle='#fff'; ctx.font='bold 14px '+mono(); ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(done?'✓':'!', bx, by+1);
+    ctx.font='bold 10px '+mono(); ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.7)';
+    ctx.strokeText('TALK TO OPERATOR',bx,by-r-11); ctx.fillStyle='#ffd0cb'; ctx.fillText('TALK TO OPERATOR',bx,by-r-11);
+    ctx.textAlign='left';
+  }
+
+  function drawFlagman(x,y,radio){
+    ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x,y+12,9,4,0,0,Math.PI*2); ctx.fill();
+    P(x-5,y+3,4,8,'#26324c'); P(x+1,y+3,4,8,'#26324c');
+    P(x-5,y+10,4,2,'#0d0d0d'); P(x+1,y+10,4,2,'#0d0d0d');
+    P(x-6,y-5,12,9,'#c4ec1f'); P(x-6,y-2,12,2,'#ffffff');
+    seg(x+6,y-2,x+18,y-21,2,'#caa15a');
+    const fw=radio?Math.sin(performance.now()/110)*3:0;
+    ctx.fillStyle='#ef3b2e'; ctx.beginPath();
+    ctx.moveTo(x+18,y-21); ctx.lineTo(x+32+fw,y-25); ctx.lineTo(x+31+fw,y-16); ctx.lineTo(x+18,y-13); ctx.closePath(); ctx.fill();
+    if(radio){ P(x-9,y-10,2,7,'#c4ec1f'); P(x-11,y-12,4,4,'#1c1c1c'); }
+    else P(x-8,y-4,2,7,'#c4ec1f');
+    P(x-3,y-11,6,6,'#e8b27a');
+    P(x-4,y-14,8,3,'#ff8a1e'); P(x-5,y-12,10,2,'#ff8a1e');
+  }
+
+  function drawMarkers(){
+    if(!game.zonesRevealed) return;
+    MARKERS.forEach((m,i)=>{
+      let state;
+      if(i<game.mi) state='done';
+      else if(i===game.mi && !game.over && !game.dialog && game.phase!==PHASE.LOWERING) state='current';
+      else if(i===game.mi) state='dim';
+      else state=null;
+      if(state===null) return;
+      const done=state==='done', t=performance.now(), pulse=(Math.sin(t/180)+1)/2;
+      const bx=m.x, by=m.y+(m.yOff||0);
+      const glow=(state==='current')?(22+pulse*16):14, col=done?'#33c463':'#e6362a';
+      const grd=ctx.createRadialGradient(bx,by,2,bx,by,glow);
+      grd.addColorStop(0, done?'rgba(60,220,120,.55)':'rgba(255,60,46,.62)'); grd.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(bx,by,glow,0,Math.PI*2); ctx.fill();
+      const r=state==='current'?12+pulse*2:11;
+      ctx.save(); ctx.translate(bx,by); ctx.rotate(Math.PI/4);
+      ctx.fillStyle=col; ctx.fillRect(-r,-r,r*2,r*2);
+      ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.strokeRect(-r,-r,r*2,r*2); ctx.restore();
+      ctx.fillStyle='#fff'; ctx.font='bold 13px '+mono(); ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(done?'✓':m.n, bx, by+1);
+      if(state==='current'){
+        ctx.font='bold 10px '+mono(); ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.65)';
+        ctx.strokeText(m.name,bx,by-r-12); ctx.fillStyle='#ffe08a'; ctx.fillText(m.name,bx,by-r-12);
+        if(near(m)){ ctx.strokeText('▼ SPACE',bx,by+r+14); ctx.fillStyle='#9fffb8'; ctx.fillText('▼ SPACE',bx,by+r+14); }
+      }
+    });
+    ctx.textAlign='left';
+  }
+
+  function drawWorker(x,y,face){
+    ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x,y+12,9,4,0,0,Math.PI*2); ctx.fill();
+    P(x-5,y+3,4,8,'#27408b'); P(x+1,y+3,4,8,'#27408b');
+    P(x-5,y+10,4,2,'#0d0d0d'); P(x+1,y+10,4,2,'#0d0d0d');
+    P(x-6,y-5,12,9,'#ef7d1a'); P(x-6,y-2,12,2,'#fff0b8');
+    P(x-8,y-4,2,7,'#ef7d1a'); P(x+6,y-4,2,7,'#ef7d1a');
+    P(x-3,y-11,6,6,'#e8b27a');
+    P(x-4,y-14,8,3,'#f5c211'); P(x-5,y-12,10,2,'#f5c211');
+    P(x+face*2-1,y-9,2,1,'#3a2a16');
+  }
+
+  function drawArrow(){
+    const tgt=currentTarget(); if(!tgt) return;
+    const dx=tgt.x-game.px, dy=tgt.y-game.py, d=Math.hypot(dx,dy); if(d<46) return;
+    const a=Math.atan2(dy,dx), ox=game.px+Math.cos(a)*26, oy=game.py+Math.sin(a)*26;
+    ctx.save(); ctx.translate(ox,oy); ctx.rotate(a);
+    const pulse=(Math.sin(performance.now()/200)+1)/2;
+    ctx.globalAlpha=.65+pulse*.35; ctx.fillStyle='#ffe08a';
+    ctx.beginPath(); ctx.moveTo(10,0); ctx.lineTo(-4,-6); ctx.lineTo(-4,6); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1; ctx.restore();
+  }
+
+  function drawObjChip(){
+    if(!game.started||game.phase===PHASE.DONE||game.over||game.dangerActive) return;
+    const txt='OBJECTIVE  ▸  Talk to the operator';
+    ctx.font='bold 11px '+mono(); ctx.textAlign='left'; ctx.textBaseline='middle';
+    const w=ctx.measureText(txt).width+22;
+    rr(12,46,w,24,6,'rgba(12,14,18,.8)');
+    ctx.fillStyle='#f5b513'; ctx.fillRect(12,46,4,24);
+    ctx.fillStyle='#ffe08a'; ctx.fillText(txt,24,59);
+  }
+
+  function drawBanner(){
+    if(!game.started) return;
+    const txt=baseBanner(); if(!txt) return;
+    ctx.font='bold 13px '+mono(); ctx.textAlign='center'; ctx.textBaseline='middle';
+    const w=Math.min(W-20,ctx.measureText(txt).width+28), bx=(W-w)/2, by=10, bh=30;
+    rr(bx,by,w,bh,7,'rgba(12,14,18,.82)');
+    ctx.lineWidth=2; ctx.strokeStyle=game.light; ctx.beginPath(); ctx.rect(bx,by,w,bh); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.fillText(txt,W/2,by+bh/2+1); ctx.textAlign='left';
+  }
+  function drawCountdown(){
+    if(!game.dangerActive) return;
+    const secs=Math.max(0,Math.ceil(game.dangerT)), blink=(Math.sin(performance.now()/110)+1)/2;
+    const txt='⚠ GET OUT OF THE SWING ZONE — '+secs+'s';
+    ctx.font='bold 15px '+mono(); ctx.textAlign='center'; ctx.textBaseline='middle';
+    const w=Math.min(W-16,ctx.measureText(txt).width+30), bx=(W-w)/2, by=10, bh=30;
+    rr(bx,by,w,bh,7,`rgba(${Math.round(140+blink*90)},22,16,.93)`);
+    ctx.lineWidth=2.5; ctx.strokeStyle='#ff6a5d'; rrPath(bx,by,w,bh,7); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.fillText(txt,W/2,by+bh/2+1);
+    ctx.textAlign='left';
+  }
+  function drawFlash(){
+    if(flash<=0) return;
+    const a=(0.26+0.30*Math.sin(performance.now()/55))*flash;
+    ctx.fillStyle=`rgba(230,40,30,${a})`; ctx.fillRect(0,0,W,H);
+    ctx.lineWidth=8; ctx.strokeStyle=`rgba(255,70,55,${0.6*flash})`; ctx.strokeRect(4,4,W-8,H-8);
+  }
+
+  // ---- UI ----
+  const stepEls={}; document.querySelectorAll('#steps li').forEach(li=>stepEls[li.dataset.k]=li);
+  function syncUI(){
+    const order=['s1','s2','s3','s4','s5','s6','s7']; let activeSet=false;
+    order.forEach(k=>{ const el=stepEls[k]; el.classList.remove('active','done');
+      if(game.done[k]) el.classList.add('done'); else if(!activeSet){ el.classList.add('active'); activeSet=true; } });
+  }
+  function syncStatus(){
+    const d=Math.hypot(game.px-cx,game.py-cy)*MPP;
+    document.getElementById('distOut').textContent=d.toFixed(1)+'m';
+    document.getElementById('missOut').textContent=game.nearMiss;
+    const v=game.nearMiss, stn=v===0?3:v<=1?2:v<=3?1:0; let s='';
+    for(let i=0;i<3;i++) s+= i<stn?'★':'☆'; document.getElementById('starsOut').textContent=s;
+  }
+
+  // ---- how-to content wiring (shared) ----
+  function bindSound(){
+    const c=document.getElementById('sndChk'); if(c){ c.checked=soundOn; c.onchange=()=>{ soundOn=c.checked; }; }
+  }
+  document.getElementById('howtoContent').innerHTML=HOWTO_HTML;
+  const howtoPanel=document.getElementById('howtoPanel');
+  document.getElementById('howtoBtn').addEventListener('click',e=>{
+    const open=howtoPanel.classList.toggle('show');
+    e.target.textContent='How to Play '+(open?'▴':'▾'); bindSound();
+  });
+
+  // start screen
+  function startGame(){ document.getElementById('startScreen').className='overlay'; game.started=true; audio(); }
+  document.getElementById('startBtn').addEventListener('click',startGame);
+  document.getElementById('howtoStartBtn').addEventListener('click',()=>{
+    const d=document.getElementById('startDetails');
+    if(!d.innerHTML) d.innerHTML='<div class="howto-content">'+HOWTO_HTML+'</div>';
+    d.classList.toggle('show'); bindSound();
+  });
+
+  // ---- input ----
+  const moveKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','d','w','s'];
+  window.addEventListener('keydown',e=>{
+    const k=e.key.length===1?e.key.toLowerCase():e.key;
+    if(moveKeys.includes(k)||k===' '){ e.preventDefault(); audio(); }
+    if(!game.started) return;
+    if(k===' '){ if(!spaceHeld){ spaceHeld=true; if(game.dialog) advanceDialog(); else tryInteract(); } return; }
+    keys[k]=true;
+  });
+  window.addEventListener('keyup',e=>{ const k=e.key.length===1?e.key.toLowerCase():e.key;
+    if(k===' ') spaceHeld=false; else keys[k]=false; });
+  document.getElementById('resetBtn').addEventListener('click',()=>reset(true));
+  document.getElementById('replay').addEventListener('click',()=>reset(true));
+
+  reset(false); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
